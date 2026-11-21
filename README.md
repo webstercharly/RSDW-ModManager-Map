@@ -7,7 +7,7 @@ Dragonwilds, UE4SS). A native in-game minimap with independent overlay layers.
 
 1. Install the Mod Manager first (see its README).
 2. Copy the `Modules/Map` folder from this repository into
-   `RSDWLoadoutManager/Modules/`. The `art/` folder must stay inside it.
+   `RSDWModManager/Modules/`. The `art/` folder must stay inside it.
 3. Press **RELOAD MODS** in the manager, or restart the game.
 
 ## What it does
