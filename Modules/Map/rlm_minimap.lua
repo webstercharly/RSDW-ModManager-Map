@@ -12,7 +12,7 @@ local chest_finder = require("rlm_chests")
 local SELF_DIR = ((debug.getinfo(1, "S").source or ""):gsub("^@", "")):match("^(.*)[/\\][^/\\]+$")
 
 local M = {}
-M.VERSION = "0.3.12"
+M.VERSION = "0.3.13"
 
 local started, scheduled, generation = false, false, 0
 local owners = {}
@@ -354,13 +354,17 @@ local function make_view(pawn, range)
 end
 
 local function destroy_ui()
-    restore_pawn_map_view()
-    if valid(state.widget) then pcall(function() state.widget:CleanupListeners() end) end
-    if valid(state.clip_box) then pcall(function() state.clip_box:RemoveFromParent() end) end
-    if valid(state.panel) then pcall(function() state.panel:RemoveFromParent() end) end
-    if valid(state.holder) then pcall(function() state.holder:RemoveFromParent() end) end
-    if valid(state.view) and state.view_is_dedicated then
-        pcall(function() state.view:DestroyComponent() end)
+    local pawn = engine.local_pawn()
+    if state.pawn_key and engine.full_name(pawn) == state.pawn_key then
+        if valid(state.holder) then pcall(function() state.holder:SetVisibility(2) end) end
+        restore_pawn_map_view(pawn)
+        if valid(state.widget) then pcall(function() state.widget:CleanupListeners() end) end
+        if valid(state.clip_box) then pcall(function() state.clip_box:RemoveFromParent() end) end
+        if valid(state.panel) then pcall(function() state.panel:RemoveFromParent() end) end
+        if valid(state.holder) then pcall(function() state.holder:RemoveFromParent() end) end
+        if valid(state.view) and state.view_is_dedicated then
+            pcall(function() state.view:DestroyComponent() end)
+        end
     end
     state.widget, state.clip_box, state.view, state.holder, state.panel, state.panel_slot = nil, nil, nil, nil, nil, nil
     state.mapbox, state.chest_layer, state.tree, state.markers = nil, nil, nil, {}
@@ -1818,8 +1822,8 @@ local function schedule()
     scheduled = true
     local my_generation = generation
     local ok, schedule_error = async.after(M.is_enabled() and TICK_SECONDS or 0.20, function()
-        scheduled = false
         if not started or generation ~= my_generation then return end
+        scheduled = false
         local ran, tick_error = pcall(tick)
         if not ran then state.error = tostring(tick_error); log.warn("minimap tick failed: " .. tostring(tick_error)) end
         schedule()
@@ -1845,11 +1849,11 @@ local function preload_poi_textures()
 end
 
 function M.start()
+    if started then schedule(); return true end
     restore_pawn_map_view()
     preload_poi_textures()
-    if started then if M.is_enabled() then schedule() end; return true end
     started, generation = true, generation + 1
-    if M.is_enabled() then schedule() end
+    schedule()
     log.info("in-game minimap service " .. M.VERSION .. " started")
     return true
 end
@@ -1862,6 +1866,7 @@ function M.claim()
 end
 
 function M.release(token)
+    if not owners[token] then return true end
     owners[token] = nil
     if next(owners) == nil then return M.stop() end
     return true

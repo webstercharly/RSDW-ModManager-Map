@@ -28,7 +28,8 @@ component. No downloaded mod, native DLL or desktop overlay is involved.
   markers that match the list. Refresh after moving to see newly loaded actors.
 
 If the game has not loaded its map widget yet, open the world map once and use
-**Rebuild Minimap**.
+**Rebuild Minimap**. Toggling Minimap off also detaches its HUD holder.
+The World Map Overlay setting controls the full map.
 
 Only loaded, replicated actors are shown. Map never reads or changes chest
 contents.

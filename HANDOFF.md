@@ -1,5 +1,16 @@
 # Handoff
 
+## HUD ownership in 0.3.13
+
+- Keep the public service through a package cache reset. An old scheduled
+  callback exits before it touches the pending state of a newer generation.
+- Hide the active holder before detaching it. Drop handles from the old pawn
+  without calling into those objects. The full map overlay keeps its own setting.
+- The corresponding duplicate-holder behavior was observed in the integrated
+  build. The extracted public module still needs the live reload and toggle check.
+
+- Lua and JSON syntax and the mocked repeated module reload passed.
+
 ## Baseline (Map 0.3.12)
 
 - Active objective: live validation in Dragonwilds with the Mod Manager shell.

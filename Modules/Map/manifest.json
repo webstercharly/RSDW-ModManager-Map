@@ -3,7 +3,7 @@
   "id": "map",
   "name": "Map",
   "description": "Native in-game minimap with standalone overlay layers.",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "order": 34,
   "entry": "module.lua",
   "ui": {

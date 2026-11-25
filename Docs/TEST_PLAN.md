@@ -7,6 +7,7 @@ repository's `Docs/TEST_PLAN.md`.
 ## Minimap
 
 - [ ] Map appears as a module in the manager.
+- [ ] With the minimap and world overlay on, reload modules twice and turn off the minimap. Confirm its HUD holder disappears and the full map still draws its overlay. Re-enable and confirm one HUD attachment.
 - [ ] If Map initially reports its widget unavailable, open the world map once and Rebuild Minimap successfully.
 - [ ] Enabling Minimap creates one circular native map on the HUD without intercepting clicks.
 - [ ] A newly attached minimap displays terrain rather than remaining a black disc.

@@ -6,12 +6,16 @@ if not package.path:find(module_dir, 1, true) then
     package.path = module_dir .. "\\?.lua;" .. package.path
 end
 
+local RUNTIME_KEY = "__RSDW_PUBLIC_MAP_RUNTIME"
+
 local function load_service()
     local log = require("rlm_log")
-    local expected = "0.3.12"
+    local expected = "0.3.13"
     local path = module_dir .. "\\rlm_minimap.lua"
-    local previous = package.loaded.rlm_minimap
+    local previous = rawget(_G, RUNTIME_KEY) or package.loaded.rlm_minimap
     if type(previous) == "table" and previous.VERSION == expected and previous.source_path == path then
+        package.loaded.rlm_minimap = previous
+        rawset(_G, RUNTIME_KEY, previous)
         return previous
     end
 
@@ -24,6 +28,7 @@ local function load_service()
         "installed Map service version mismatch, expected " .. expected)
     service.source_path = path
     if type(previous) == "table" and type(previous.stop) == "function" then previous.stop() end
+    rawset(_G, RUNTIME_KEY, service)
     package.loaded.rlm_minimap = service
     log.info("Map runtime using service " .. service.VERSION .. " from " .. path)
     return service
