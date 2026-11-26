@@ -1,5 +1,5 @@
--- The Map services (rlm_minimap, rlm_map_destinations, rlm_chests) and the art
--- live beside this file, so the module folder is self-contained.
+-- The Map services (rlm_minimap, rlm_map_destinations, rlm_chests) and art
+-- live beside this file, so the public module folder is self-contained.
 local module_dir = assert(((debug.getinfo(1, "S").source or ""):gsub("^@", "")):match("^(.*)[/\\][^/\\]+$"),
     "could not locate the installed Map module")
 if not package.path:find(module_dir, 1, true) then
@@ -39,140 +39,211 @@ local lease = map.claim()
 local destinations = require("rlm_map_destinations")
 
 local M = {}
-local browsing, category, selected
+local screen = "home"
+local category, selected, destination_summary
 local entries = {}
-local last_message = "Uses Dragonwilds' native map in-game. Open the world map once if its widget has not loaded yet."
+local last_message
+
+local function link(title, value)
+    return { title = title .. "  ›", value = value, compact = true, destination = true }
+end
+
+local function back(title, value)
+    return { title = "‹  " .. title, value = value, compact = true }
+end
+
+local function view(title, rows, pin_rows)
+    return {
+        status = title,
+        detail = last_message or "",
+        rows = rows,
+        poolRows = true,
+        pinRows = pin_rows or 1,
+        actionIds = {},
+    }
+end
+
+local function clear_destination_browser()
+    category, selected, destination_summary = nil, nil, nil
+    entries = {}
+    map.show_destinations()
+end
 
 local function destination_view()
-    local rows = { { title = category and "<  Categories" or "<  Map Settings", value = "destination_back", compact = true } }
-    if category then
-        rows[#rows + 1] = { title = "Refresh Destinations", value = "category:" .. category.id, compact = true }
-        for index, entry in ipairs(entries) do
-            rows[#rows + 1] = {
-                title = ("%d. %s  •  %.0fm"):format(index, entry.label, entry.distance),
-                value = "destination:" .. index, compact = true,
-                color = selected == entry and "#DAB96A" or nil,
-            }
-        end
-    else
-        for _, item in ipairs(destinations.categories) do
-            rows[#rows + 1] = { title = item.label, value = "category:" .. item.id, compact = true }
-        end
+    if selected then
+        local point = selected.location
+        local coordinates = ("X %.0f  •  Y %.0f  •  Z %.0f"):format(point.X, point.Y, point.Z)
+        return {
+            detail = ("%s  •  %.0f m away\n%s"):format(selected.label, selected.distance, coordinates),
+            preview = {
+                title = selected.label,
+                description = ("%s  •  %.0f m away"):format(category.label, selected.distance),
+                footnote = coordinates,
+            },
+            rows = { back(category.label, "destination_back") },
+            poolRows = true,
+            pinRows = 1,
+            actionIds = {},
+        }
     end
-    return { status = category and category.label or "Nearby Destinations", detail = last_message, rows = rows }
+
+    if not category then
+        local rows = { back("Map", "destination_back") }
+        for _, item in ipairs(destinations.categories) do
+            rows[#rows + 1] = link(item.label, "category:" .. item.id)
+        end
+        return view("Nearby Destinations", rows)
+    end
+
+    local rows = {
+        back("Nearby Destinations", "destination_back"),
+        { title = "Refresh destinations", value = "category:" .. category.id, compact = true, action = true },
+    }
+    for index, entry in ipairs(entries) do
+        rows[#rows + 1] = {
+            title = ("%d. %s  •  %.0f m"):format(index, entry.label, entry.distance),
+            value = "destination:" .. index,
+            compact = true,
+        }
+    end
+    return view(category.label, rows, 2)
 end
 
 local function select_destination(value)
     if value == "destination_back" then
-        if not category then browsing = false; return end
-        category, selected, entries = nil, nil, {}
-        map.show_destinations()
-        last_message = "Choose a category to show numbered markers on the world map."
-        return
-    end
-    local index = tonumber(value:match("^destination:(%d+)$"))
-    if index then
-        selected = entries[index]
         if selected then
-            local point = selected.location
-            last_message = ("%s  •  X %.0f  Y %.0f  Z %.0f"):format(selected.label, point.X, point.Y, point.Z)
+            selected, last_message = nil, destination_summary
+        elseif category then
+            clear_destination_browser()
+            last_message = nil
+        else
+            screen, last_message = "home", nil
         end
         return
     end
-    local id = value:match("^category:(%a+)$")
+
+    local index = tonumber(value:match("^destination:(%d+)$"))
+    if index then
+        selected = entries[index]
+        if selected then last_message = nil end
+        return
+    end
+
+    local id = value:match("^category:([%a_]+)$")
     for _, item in ipairs(destinations.categories) do
         if item.id == id then
-            local scan_dist = math.max(map.range(), 1000)
-            local results, err, total = destinations.scan(id, scan_dist, map.shows_emptied())
+            local scan_distance = math.max(map.range(), 1000)
+            local results, err, total = destinations.scan(id, scan_distance, map.shows_emptied())
             category, selected, entries = item, nil, results or {}
             map.show_destinations(entries, item.color)
             if #entries > 0 then
-                last_message = ("%d of %d within %dm. Open M for markers.")
-                    :format(#entries, total, scan_dist)
+                destination_summary = ("%d of %d within %d m. Open the world map for numbered markers.")
+                    :format(#entries, total, scan_distance)
             else
-                last_message = err or ("No loaded destinations within %dm."):format(scan_dist)
+                destination_summary = err or ("No loaded destinations within %d m."):format(scan_distance)
             end
+            last_message = destination_summary
             return
         end
     end
 end
 
-function M.activate()
-    if browsing then return destination_view() end
+local function setting(label, value, enabled, detail)
+    return {
+        title = ("%s  •  %s"):format(label, enabled and "On" or "Off"),
+        value = value,
+        detail = detail,
+        compact = true,
+        color = enabled and "#4FA36C" or nil,
+    }
+end
+
+local function minimap_view()
+    local page = view("Minimap Settings", {
+        back("Map", "home"),
+        setting("Minimap", "toggle", map.is_enabled(), "Show the native map on the HUD."),
+        { title = "Position  •  " .. map.position_name(), value = "position", compact = true },
+        setting("Rotate with Camera", "rotate", map.rotates(), "Turn the map with the camera."),
+        setting("OSRS HUD Style", "osrs_hud", map.is_osrs_hud(), "Show the Old School RuneScape status orbs."),
+        link("Range and Size", "dimensions"),
+        { title = "Rebuild Minimap", value = "refresh", compact = true, action = true },
+    })
+    if page.detail == "" then page.detail = map.status() end
+    return page
+end
+
+local function dimensions_view()
+    local range, size = map.range(), map.size()
     local rows = {
-        { title = "NEARBY DESTINATIONS", value = "destinations", compact = true },
-        {
-            title = ("WORLD MAP OVERLAY  •  %s"):format(map.shows_world_map_overlay() and "ON" or "OFF"),
-            value = "world_map_overlay",
-            detail = "Show chest and lore icons on the full-screen world map ('M').",
-            color = map.shows_world_map_overlay() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("LORE OVERLAY  •  %s"):format(map.shows_lore() and "ON" or "OFF"),
-            value = "lore",
-            detail = "Show glowing ancient tome markers for nearby lore items on the minimap.",
-            color = map.shows_lore() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("MINIMAP  •  %s"):format(map.is_enabled() and "ON" or "OFF"),
-            value = "toggle", detail = "Show the native map on the HUD.",
-            color = map.is_enabled() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("OSRS HUD STYLE  •  %s"):format(map.is_osrs_hud() and "ON" or "OFF"),
-            value = "osrs_hud", detail = "Old School RuneScape minimap layout with Health, Prayer, Stamina and Special Attack orbs.",
-            color = map.is_osrs_hud() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("POSITION  •  %s"):format(map.position_name()),
-            value = "position", detail = "Cycle screen location: TOP-RIGHT, BOTTOM-RIGHT, BOTTOM-LEFT, TOP-LEFT.",
+        back("Minimap Settings", "minimap"),
+        { heading = "Discovery range" },
+    }
+    for _, option in ipairs(map.range_options()) do
+        rows[#rows + 1] = {
+            title = ("%d m"):format(option),
+            value = "range:" .. option,
+            selected = range == option,
             compact = true,
-        },
-        {
-            title = ("ROTATE WITH CAMERA  •  %s"):format(map.rotates() and "ON" or "OFF"),
-            value = "rotate", detail = "Turn the map with the camera, or keep north at the top.",
-            color = map.rotates() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("CHEST OVERLAY  •  %s"):format(map.shows_chests() and "ON" or "OFF"),
-            value = "chests", detail = "Unopened and opened chest icons on the minimap.",
-            color = map.shows_chests() and "#4FA36C" or "#A09078", compact = true,
-        },
-        {
-            title = ("SHOW EMPTIED  •  %s"):format(map.shows_emptied() and "ON" or "OFF"),
-            value = "emptied", detail = "Include or hide emptied chest markers.",
-            color = map.shows_emptied() and "#4FA36C" or "#A09078", compact = true,
-        },
-    }
-    for _, range in ipairs(map.range_options()) do
-        rows[#rows + 1] = {
-            title = ("RANGE  •  %dM%s"):format(range, map.range() == range and "  •  SELECTED" or ""),
-            value = "range:" .. tostring(range), detail = "Set the minimap and overlay radius.",
-            color = map.range() == range and "#4FA36C" or "#A09078", compact = true,
         }
     end
-    for _, size in ipairs(map.size_options()) do
+    rows[#rows + 1] = { heading = "Minimap diameter" }
+    for _, option in ipairs(map.size_options()) do
         rows[#rows + 1] = {
-            title = ("SIZE  •  %d%s"):format(size, map.size() == size and "  •  SELECTED" or ""),
-            value = "size:" .. tostring(size), detail = "Set the minimap diameter in HUD units.",
-            color = map.size() == size and "#4FA36C" or "#A09078", compact = true,
+            title = ("%d HUD units"):format(option),
+            value = "size:" .. option,
+            selected = size == option,
+            compact = true,
         }
     end
-    rows[#rows + 1] = {
-        title = "REBUILD MINIMAP", value = "refresh",
-        detail = "Recreate the native map and refresh chest markers.", compact = true,
-    }
-    return { status = map.status(), detail = last_message .. " • Map " .. map.VERSION, rows = rows }
+    return view("Range and Size", rows)
+end
+
+local function overlays_view()
+    return view("Map Overlays", {
+        back("Map", "home"),
+        setting("World Map Overlay", "world_map_overlay", map.shows_world_map_overlay(),
+            "Show enabled overlays on the world map."),
+        setting("Chest Overlay", "chests", map.shows_chests(), "Show nearby chest markers."),
+        setting("Show Emptied Chests", "emptied", map.shows_emptied(), "Include emptied chest markers."),
+        setting("Lore Overlay", "lore", map.shows_lore(), "Show nearby lore tomes."),
+    })
+end
+
+local PAGES = {
+    { id = "nearby", label = "Nearby Destinations" },
+    { id = "minimap", label = "Minimap Settings" },
+    { id = "overlays", label = "Map Overlays" },
+}
+local SCREENS = { home = true, dimensions = true }
+for _, entry in ipairs(PAGES) do SCREENS[entry.id] = true end
+
+function M.open_settings()
+    if screen == "nearby" then clear_destination_browser() end
+    screen, last_message = "minimap", nil
+end
+
+function M.activate()
+    if screen == "nearby" then return destination_view() end
+    if screen == "minimap" then return minimap_view() end
+    if screen == "dimensions" then return dimensions_view() end
+    if screen == "overlays" then return overlays_view() end
+    local rows = {}
+    for _, entry in ipairs(PAGES) do rows[#rows + 1] = link(entry.label, entry.id) end
+    return view("Map", rows, 0)
 end
 
 function M.select_row(_, value)
     value = tostring(value or "")
-    if value == "destinations" then
-        browsing = true
-        last_message = "Choose a category to show numbered markers on the world map."
+    if SCREENS[value] then
+        if screen == "nearby" and value ~= "nearby" then clear_destination_browser() end
+        screen, last_message = value, nil
         return true
     end
-    if browsing then select_destination(value); return true end
+    if screen == "nearby" then
+        select_destination(value)
+        return true
+    end
+
     local ok, message
     if value == "world_map_overlay" then ok, message = map.toggle_world_map_overlay()
     elseif value == "lore" then ok, message = map.toggle_lore()
@@ -194,5 +265,10 @@ function M.select_row(_, value)
     return true
 end
 
-function M.stop() map.release(lease); return true end
+function M.stop()
+    if type(map.show_destinations) == "function" then map.show_destinations() end
+    map.release(lease)
+    return true
+end
+
 return M

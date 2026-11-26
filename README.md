@@ -26,6 +26,9 @@ component. No downloaded mod, native DLL or desktop overlay is involved.
 - **Nearby Destinations**: browse loaded Chests, Buried Chests, Lore, Quest
   Items and NPCs. Choose a category, then open the world map to see numbered
   markers that match the list. Refresh after moving to see newly loaded actors.
+- A compact landing page separates Nearby Destinations, Minimap Settings and
+  Map Overlays. Destination detail cards show distance and coordinates but are
+  deliberately read-only: the public Map never teleports the player.
 
 If the game has not loaded its map widget yet, open the world map once and use
 **Rebuild Minimap**. Toggling Minimap off also detaches its HUD holder.

@@ -34,9 +34,12 @@ repository's `Docs/TEST_PLAN.md`.
 
 ## Nearby Destinations
 
+- [ ] The Map landing page opens Nearby Destinations, Minimap Settings and Map
+  Overlays, and every nested view returns to the same landing page.
 - [ ] Open each category and confirm its numbered markers align with the world map while panning and zooming.
 - [ ] Refresh after travelling to see newly loaded actors.
-- [ ] Selecting a row shows its coordinates.
+- [ ] Selecting a row shows its distance and coordinates with no teleport or
+  other game-state action.
 
 ## Lifecycle
 

@@ -1,5 +1,17 @@
 # Handoff
 
+## Read-only nested Map navigation in 0.3.14 (26 November 2026)
+
+- Added a compact landing page for Nearby Destinations, Minimap Settings and
+  Map Overlays, plus framed links/actions and selected range/size rows using the
+  public shell contract.
+- Nearby destination details remain read-only. The integrated build's teleport,
+  shortcut and private cheat-service paths were intentionally excluded; the
+  public source contains no teleport or private automation dependency.
+- The existing 0.3.13 minimap service and reload ownership are unchanged.
+  Static tests cover nested navigation and the no-teleport boundary; live UI
+  and world-map marker acceptance remain open below.
+
 ## HUD ownership in 0.3.13
 
 - Keep the public service through a package cache reset. An old scheduled
