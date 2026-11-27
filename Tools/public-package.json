@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "map",
+  "boundaryScanPaths": ["Modules"],
+  "forbiddenPatterns": [
+    { "pattern": "rlm_(cheats|shortcut_bindings)", "reason": "private teleport or shortcut dependency" },
+    { "pattern": "(teleport|SpawnActor|Server_)", "reason": "gameplay mutation path" }
+  ],
+  "validatePng": true
+}
